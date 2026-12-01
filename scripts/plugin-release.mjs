@@ -33,6 +33,22 @@ export function checkMarketplacePin(marketplace, tag) {
 }
 
 /**
+ * The tag the marketplace on main pins must exist on GitHub, or every new install fails with "Remote branch … not
+ * found". The pin moves in the release pull request, before its tag (see checkMarketplacePin), so main is wrong until
+ * the `v<version>` tag is pushed and the release job writes the plugin tag; 1.0.0 stayed that way for days after its
+ * announcement. `remoteTags` is what `git ls-remote --tags origin` prints.
+ */
+export function checkPinPublished(marketplace, remoteTags) {
+  const ref = marketplace?.plugins?.find?.(plugin => plugin?.name === PLUGIN_NAME)?.source?.ref;
+  if (!ref) throw new Error(`.claude-plugin/marketplace.json pins no ref for ${PLUGIN_NAME}.`);
+  const tags = new Set(remoteTags.split(/\r?\n/).map(line => line.split('\t')[1]).filter(Boolean));
+  if (!tags.has(`refs/tags/${ref}`)) {
+    const release = ref.replace(/^plugin-/, '');
+    throw new Error(`The marketplace pins ${ref}, which is not on GitHub, so every install fails: push the ${release} tag, and the release job writes ${ref}.`);
+  }
+}
+
+/**
  * The draft GitHub release a tag makes takes its title and notes from the version's CHANGELOG section (#130). The
  * first paragraph is the version's summary and becomes the title, unless the section starts with a heading or a list.
  * Checked on every pull request by the packing, so a version with no section fails before its tag is pushed.
