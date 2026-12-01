@@ -24999,7 +24999,7 @@ async function main() {
   const server = await startLocalServer({
     dataDir: serverDataDir(process.platform, process.env, (0, import_node_os2.homedir)()),
     staticDir: (0, import_node_path11.join)(__dirname, "..", "page"),
-    version: "1.0.0-rc.2"
+    version: "1.0.0"
   });
   if (!server) return;
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => {

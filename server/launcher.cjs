@@ -20289,7 +20289,7 @@ function openInBrowser(url2) {
 async function main() {
   const command = process.argv[2];
   const options = { dataDir: serverDataDir(process.platform, process.env, (0, import_node_os.homedir)()), serverScript: (0, import_node_path3.join)(__dirname, "server.cjs") };
-  const replacing = { ...options, version: "1.0.0-rc.2", session: process.argv[3] || void 0 };
+  const replacing = { ...options, version: "1.0.0", session: process.argv[3] || void 0 };
   if (command === "start") return ensureServer(replacing);
   if (command === "open") return openPage(replacing);
   if (command === "phase") return markPhase({ dataDir: options.dataDir, session: process.argv[3] ?? "", cwd: process.argv[4] ?? "", skill: process.argv[5], args: process.argv[6] });
