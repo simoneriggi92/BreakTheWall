@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkMarketplacePin, packPlugin, pluginTag, releaseNotes } from '../scripts/plugin-release.mjs';
+import { checkMarketplacePin, checkPinPublished, packPlugin, pluginTag, releaseNotes } from '../scripts/plugin-release.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -129,6 +129,29 @@ describe('the marketplace on main (#107)', () => {
   it('refuses a release the marketplace does not pin, so no installer is left on an older tag unnoticed', () => {
     expect(() => checkMarketplacePin(marketplace('plugin-v0.5.0'), 'plugin-v0.6.0')).toThrow(/plugin-v0\.5\.0/);
     expect(() => checkMarketplacePin({ ...marketplace('plugin-v0.6.0'), plugins: [] }, 'plugin-v0.6.0')).toThrow(/break-the-wall/);
+  });
+
+  // Shaped like what `git ls-remote --tags origin` printed while the 1.0.0 pin waited for its tag (the rc lines are
+  // verbatim, the v1.0.0 hashes made up): every install failed meanwhile.
+  const remoteTags = [
+    '73315d7b0709a9c5ca075aa4ea95f159857ad7d3\trefs/tags/plugin-v1.0.0-rc.1',
+    'bfcf3c06cce731c10691f57528c19ea6b7485e57\trefs/tags/plugin-v1.0.0-rc.2',
+    'e6c2657aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\trefs/tags/v1.0.0',
+    'e6c2657bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\trefs/tags/v1.0.0^{}',
+  ].join('\n');
+
+  it('refuses a pin whose plugin tag is not published, which fails every install with "Remote branch … not found"', () => {
+    expect(() => checkPinPublished(marketplace('plugin-v1.0.0'), remoteTags)).toThrow(/pins plugin-v1\.0\.0\b.*push the v1\.0\.0 tag/);
+  });
+
+  it('refuses a marketplace with no pinned ref, which no tag can satisfy', () => {
+    expect(() => checkPinPublished({ ...marketplace('plugin-v1.0.0'), plugins: [] }, remoteTags)).toThrow(/lists no break-the-wall/);
+    expect(() => checkPinPublished(marketplace(''), remoteTags)).toThrow(/pins no ref/);
+  });
+
+  it('accepts a pin whose plugin tag is published', () => {
+    expect(() => checkPinPublished(marketplace('plugin-v1.0.0-rc.2'), remoteTags)).not.toThrow();
+    expect(() => checkPinPublished(marketplace('plugin-v1.0.0'), `${remoteTags}\nc0ffee0000000000000000000000000000000000\trefs/tags/plugin-v1.0.0\n`)).not.toThrow();
   });
 
   it('refuses a source cloned over SSH, which a machine without github.com in known_hosts refuses', () => {
