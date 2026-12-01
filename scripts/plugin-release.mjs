@@ -11,23 +11,29 @@ export const PLUGIN_NAME = 'break-the-wall';
 // github.com looks configured, with StrictHostKeyChecking on, so a machine that never accepted GitHub's host key failed
 // the install with "Host key verification failed". The repository is public, so https needs no credentials.
 export const PLUGIN_GIT_URL = 'https://github.com/simoneriggi92/BreakTheWall.git';
+// The release tag `v<version>` writes the plugin tag `plugin-v<version>`.
+const PLUGIN_TAG_PREFIX = 'plugin-';
 
 /** `v0.6.0` → `plugin-v0.6.0`. The release tag, package.json, plugin.json and the server's own version are one. */
 export function pluginTag(releaseTag, packageVersion) {
   const version = /^v(.+)$/.exec(releaseTag)?.[1];
   if (!version) throw new Error(`A release tag is v<version>; got ${releaseTag}.`);
   if (version !== packageVersion) throw new Error(`The tag ${releaseTag} names ${version}, package.json ${packageVersion}: they move together.`);
-  return { version, tag: `plugin-v${version}` };
+  return { version, tag: `${PLUGIN_TAG_PREFIX}${releaseTag}` };
 }
 
 /**
  * The marketplace's entry must pin the tag this release writes. A release whose tag main does not pin would leave
  * every new install on the older plugin, so the release stops instead: bump the pin with the version.
  */
-export function checkMarketplacePin(marketplace, tag) {
+function marketplaceEntry(marketplace) {
   const entry = marketplace?.plugins?.find?.(plugin => plugin?.name === PLUGIN_NAME);
   if (!entry) throw new Error(`.claude-plugin/marketplace.json lists no ${PLUGIN_NAME} plugin.`);
-  const { source } = entry;
+  return entry;
+}
+
+export function checkMarketplacePin(marketplace, tag) {
+  const { source } = marketplaceEntry(marketplace);
   if (source?.source !== 'url' || source.url !== PLUGIN_GIT_URL) throw new Error(`The marketplace's ${PLUGIN_NAME} entry must come from { "source": "url", "url": "${PLUGIN_GIT_URL}" }.`);
   if (source.ref !== tag) throw new Error(`The marketplace pins ${source.ref ?? 'no ref'}, this release writes ${tag}: move the pin with package.json's version.`);
 }
@@ -39,12 +45,12 @@ export function checkMarketplacePin(marketplace, tag) {
  * announcement. `remoteTags` is what `git ls-remote --tags origin` prints.
  */
 export function checkPinPublished(marketplace, remoteTags) {
-  const ref = marketplace?.plugins?.find?.(plugin => plugin?.name === PLUGIN_NAME)?.source?.ref;
+  const ref = marketplaceEntry(marketplace).source?.ref;
   if (!ref) throw new Error(`.claude-plugin/marketplace.json pins no ref for ${PLUGIN_NAME}.`);
   const tags = new Set(remoteTags.split(/\r?\n/).map(line => line.split('\t')[1]).filter(Boolean));
   if (!tags.has(`refs/tags/${ref}`)) {
-    const release = ref.replace(/^plugin-/, '');
-    throw new Error(`The marketplace pins ${ref}, which is not on GitHub, so every install fails: push the ${release} tag, and the release job writes ${ref}.`);
+    const releaseTag = ref.slice(PLUGIN_TAG_PREFIX.length);
+    throw new Error(`The marketplace pins ${ref}, which is not on GitHub, so every install fails: push the ${releaseTag} tag, or re-run its Release workflow if it failed, and the release job writes ${ref}.`);
   }
 }
 

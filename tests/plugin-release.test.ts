@@ -131,7 +131,8 @@ describe('the marketplace on main (#107)', () => {
     expect(() => checkMarketplacePin({ ...marketplace('plugin-v0.6.0'), plugins: [] }, 'plugin-v0.6.0')).toThrow(/break-the-wall/);
   });
 
-  // What `git ls-remote --tags origin` printed while the 1.0.0 pin waited for its tag, which every install then failed on.
+  // Shaped like what `git ls-remote --tags origin` printed while the 1.0.0 pin waited for its tag (the rc lines are
+  // verbatim, the v1.0.0 hashes made up): every install failed meanwhile.
   const remoteTags = [
     '73315d7b0709a9c5ca075aa4ea95f159857ad7d3\trefs/tags/plugin-v1.0.0-rc.1',
     'bfcf3c06cce731c10691f57528c19ea6b7485e57\trefs/tags/plugin-v1.0.0-rc.2',
@@ -141,6 +142,11 @@ describe('the marketplace on main (#107)', () => {
 
   it('refuses a pin whose plugin tag is not published, which fails every install with "Remote branch … not found"', () => {
     expect(() => checkPinPublished(marketplace('plugin-v1.0.0'), remoteTags)).toThrow(/pins plugin-v1\.0\.0\b.*push the v1\.0\.0 tag/);
+  });
+
+  it('refuses a marketplace with no pinned ref, which no tag can satisfy', () => {
+    expect(() => checkPinPublished({ ...marketplace('plugin-v1.0.0'), plugins: [] }, remoteTags)).toThrow(/lists no break-the-wall/);
+    expect(() => checkPinPublished(marketplace(''), remoteTags)).toThrow(/pins no ref/);
   });
 
   it('accepts a pin whose plugin tag is published', () => {
